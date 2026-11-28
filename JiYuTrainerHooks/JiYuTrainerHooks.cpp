@@ -49,6 +49,16 @@
 #define INVALID_HHOOK_MOUSE 0x0001
 #define INVALID_HHOOK_KEYBOARD 0x0002
 
+// ============================================================================
+// [Lenovo] 联想适配常量
+// 上游 JiYuTrainer 面向极域；以下是联想目标特有的类名、模块内偏移与守护周期。
+// 数值与改造前完全一致。
+// ============================================================================
+#define LTS_RENDER_WND_CLASS L"MultiRenderWindowClass"	// 广播渲染窗口类名
+#define LTS_HOOKLIB_HHOOK_OFFSET 0x1A1B4				// HookLib.dll 中 g_hHook 的偏移（逆向所得，随版本变化）
+#define LTS_PERIODIC_FIX_MS 1200						// 周期性修复定时器间隔
+#define LTS_WIN_GUARD_MS 400							// 窗口守护定时器间隔
+
 using namespace std;
 
 extern HINSTANCE hInst;
@@ -328,6 +338,10 @@ bool VHideBlackScreenWindows() {
 	EnumWindows(VHideBlackWndProc, 0);
 	return gHidCount != 0;
 }
+// ============================================================================
+// [Lenovo] 键鼠解锁（HookLib）
+// 联想用 HookLib.dll 安装底层鼠标钩子：先调用其导出 Lock(0)，再清掉模块内的 g_hHook 并结束其锁线程。
+// ============================================================================
 static void VCallHookLibUnlock()
 {
 	HMODULE h = GetModuleHandleW(L"HookLib.dll");
@@ -340,7 +354,8 @@ static void VCallHookLibUnlock()
 	__asm { mov esp0, esp }
 	f(0);
 	__asm { mov esp, esp0 }
-}typedef LONG(NTAPI* fnNtQIT)(HANDLE, ULONG, PVOID, ULONG, PULONG);
+}
+typedef LONG(NTAPI* fnNtQIT)(HANDLE, ULONG, PVOID, ULONG, PULONG);
 static void VQuitHookLibThreads()
 {
 	HMODULE hLib = GetModuleHandleW(L"HookLib.dll");
@@ -378,7 +393,7 @@ static void VUnhookMouseInProc()
 {
 	HMODULE hLib = GetModuleHandleW(L"HookLib.dll");
 	if (!hLib) return;
-	HHOOK* pHook = (HHOOK*)((BYTE*)hLib + 0x1A1B4);
+	HHOOK* pHook = (HHOOK*)((BYTE*)hLib + LTS_HOOKLIB_HHOOK_OFFSET);
 	MEMORY_BASIC_INFORMATION mbi;
 	ZeroMemory(&mbi, sizeof(mbi));
 	if (!VirtualQuery(pHook, &mbi, sizeof(mbi))) return;
@@ -395,7 +410,8 @@ static void VUnhookMouseInProc()
 		VOutPutStatus(L"[V] HookLib g_hHook unhooked");
 	}
 	ClipCursor(NULL);
-}void VEnsureRenderWindows();
+}
+void VEnsureRenderWindows();
 void VPeriodicFix() {
 	static int lastR = 999;
 	int r = VCallKbdExport("EnableKeyboard");
@@ -657,7 +673,7 @@ void VOutPutStatus(const wchar_t* str, ...) {
 bool VWindowClassIsGb(HWND hWnd) {
 	WCHAR cls[128];
 	if (!GetClassNameW(hWnd, cls, 128)) return false;
-	return StringHlp::StrEqualW(cls, L"MultiRenderWindowClass");
+	return StringHlp::StrEqualW(cls, LTS_RENDER_WND_CLASS);
 }
 bool VWindowTextIsGb(const wchar_t* text) {
 	return StringHlp::StrContainsW(text, L"广播", nullptr) || StringHlp::StrContainsW(text, L"演示", nullptr)
@@ -756,6 +772,10 @@ void VFixGuangBoWindow(HWND hWnd)
 
 	isGbFounded = true;
 }
+// ============================================================================
+// [Lenovo] 广播渲染窗口窗口化
+// 联想用 MultiRenderWindowClass 窗口承载广播画面，这里去掉全屏样式并还原为可移动窗口。
+// ============================================================================
 static void VWindowizeRenderWindow(HWND hWnd)
 {
 	if (!IsWindow(hWnd) || gbFullManual) return;
@@ -829,7 +849,7 @@ static BOOL CALLBACK VEnumRenderWndProc(HWND hWnd, LPARAM lParam)
 	if (pid != GetCurrentProcessId()) return TRUE;
 	WCHAR cls[64];
 	if (!GetClassNameW(hWnd, cls, 64)) return TRUE;
-	if (!StringHlp::StrEqualW(cls, L"MultiRenderWindowClass")) return TRUE;
+	if (!StringHlp::StrEqualW(cls, LTS_RENDER_WND_CLASS)) return TRUE;
 	WNDPROC oldProc = (WNDPROC)GetWindowLongW(hWnd, GWL_WNDPROC);
 	if (oldProc != (WNDPROC)JiYuWndProc) {
 		VFixGuangBoWindow(hWnd);
@@ -841,7 +861,8 @@ static BOOL CALLBACK VEnumRenderWndProc(HWND hWnd, LPARAM lParam)
 void VEnsureRenderWindows()
 {
 	EnumWindows(VEnumRenderWndProc, 0);
-}bool VIsInIllegalWindows(HWND hWnd) {
+}
+bool VIsInIllegalWindows(HWND hWnd) {
 	list<HWND>::iterator testiterator;
 	for (testiterator = jiYuWnds.begin(); testiterator != jiYuWnds.end(); testiterator++)
 	{
@@ -1694,6 +1715,10 @@ BOOL WINAPI hkDeviceIoControl(HANDLE hDevice, DWORD dwIoControlCode, LPVOID lpIn
 	}
 	return raDeviceIoControl(hDevice, dwIoControlCode, lpInBuffer, nInBufferSize, lpOutBuffer, nOutBufferSize, lpBytesReturned, lpOverlapped);
 }
+// ============================================================================
+// [Lenovo] 设备守卫
+// 拒绝打开联想键盘锁/网络限制设备（Kbd、Inspect），沿用上游对 TDKeybd/TDProcHook/TDNetFilter 的拦截。
+// ============================================================================
 HANDLE WINAPI hkCreateFileA(LPCSTR lpFileName,  DWORD dwDesiredAccess, DWORD dwShareMode, LPSECURITY_ATTRIBUTES lpSecurityAttributes, DWORD dwCreationDisposition, DWORD dwFlagsAndAttributes, HANDLE hTemplateFile ) {
 	if (loaded)
 	{
@@ -1704,7 +1729,8 @@ HANDLE WINAPI hkCreateFileA(LPCSTR lpFileName,  DWORD dwDesiredAccess, DWORD dwS
 		if (StringHlp::StrEqualA(lpFileName, "\\\\.\\Inspect")) {
 			SetLastError(ERROR_ACCESS_DENIED);
 			return INVALID_HANDLE_VALUE;
-		}		if (StringHlp::StrEqualA(lpFileName, "\\\\.\\TDKeybd")) {
+		}
+		if (StringHlp::StrEqualA(lpFileName, "\\\\.\\TDKeybd")) {
 			SetLastError(ERROR_ACCESS_DENIED);
 			return INVALID_HANDLE_VALUE;
 		}
@@ -1729,7 +1755,8 @@ HANDLE WINAPI hkCreateFileW(LPCWSTR lpFileName, DWORD dwDesiredAccess,  DWORD dw
 		if (StringHlp::StrEqualW(lpFileName, L"\\\\.\\Inspect")) {
 			SetLastError(ERROR_ACCESS_DENIED);
 			return INVALID_HANDLE_VALUE;
-		}		if (StringHlp::StrEqualW(lpFileName, L"\\\\.\\TDKeybd")) {
+		}
+		if (StringHlp::StrEqualW(lpFileName, L"\\\\.\\TDKeybd")) {
 			SetLastError(ERROR_ACCESS_DENIED);
 			return INVALID_HANDLE_VALUE;
 		}
@@ -2192,8 +2219,8 @@ INT_PTR CALLBACK MainWndProc(HWND hDlg, UINT message, WPARAM wParam, LPARAM lPar
 		hStatusFakeFull = GetDlgItem(hDlg, IDC_STATUS_FAKEFULL);
 
 		SetTimer(hDlg, TIMER_WATCH_DOG_SRV, 6666, NULL);
-		SetTimer(hDlg, TIMER_PERIODIC_FIX, 1200, NULL);
-		SetTimer(hDlg, TIMER_WIN_GUARD, 400, NULL);
+		SetTimer(hDlg, TIMER_PERIODIC_FIX, LTS_PERIODIC_FIX_MS, NULL);
+		SetTimer(hDlg, TIMER_WIN_GUARD, LTS_WIN_GUARD_MS, NULL);
 		SetTimer(hDlg, TIMER_AUTO_HIDE, 2600, NULL);
 		break;
 	}
@@ -2387,7 +2414,8 @@ INT_PTR CALLBACK JiYuWndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lPar
 			st->styleNew &= ~(DWORD)WS_EX_TOOLWINDOW;
 			if (!allowGbTop) st->styleNew &= ~(DWORD)WS_EX_TOPMOST;
 		}
-	}	if (message == WM_GETMINMAXINFO) {
+	}
+	if (message == WM_GETMINMAXINFO) {
 		PMINMAXINFO pMinMaxInfo = (PMINMAXINFO)lParam;
 		pMinMaxInfo->ptMinTrackSize.x = 0;
 		pMinMaxInfo->ptMinTrackSize.y = 0;

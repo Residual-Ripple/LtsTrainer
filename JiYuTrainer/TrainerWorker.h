@@ -184,7 +184,7 @@ private:
 	void ManualTop(bool fk);
 	bool ChecIsJIYuWindow(HWND hWnd, LPDWORD outPid, LPDWORD outTid);
 	bool IsBlackSlientWindow(HWND hWnd);
-	bool IsMultiRenderClassWindow(HWND hWnd);
+	bool LtsIsMultiRenderWindow(HWND hWnd);
 	bool CheckIsTargetWindow(LPWSTR text, HWND hWnd);
 	bool CheckWindowTextIsGb(const wchar_t* text);
 	void FixWindow(HWND hWnd, LPWSTR text);

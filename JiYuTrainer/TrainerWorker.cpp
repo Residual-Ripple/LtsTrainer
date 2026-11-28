@@ -29,6 +29,15 @@ using namespace std;
 #define TIMER_RESET_PID 40115
 #define TIMER_CK 40116
 
+// ============================================================================
+// [Lenovo] 联想适配常量
+// 上游 JiYuTrainer 面向极域（Mythware），以下取值只服务于联想教学系统。
+// 数值与改造前的字面量完全一致，提取出来是为了让含义自解释。
+// ============================================================================
+#define LTS_NETGUARD_TICK_INTERVAL 5	// 每 5 次 Tick（约 10 秒）清理一次网络限制
+#define LTS_INJECT_WAIT_MS 1500			// 等待远程 LoadLibraryW 线程退出的超时（毫秒）
+
+
 PSYSTEM_PROCESSES current_system_process = NULL;
 static bool NameHasKey(const WCHAR* name, int nlen, const WCHAR* key)
 {
@@ -59,7 +68,11 @@ static bool KillOneProcess(DWORD pid)
 	if (KForceKill(pid, &status)) return true;
 	return false;
 }
-static bool WfpNameHit(LPCWSTR s)
+// ============================================================================
+// [Lenovo] 网络限制拦截
+// 枚举并删除联想下发的 WFP 过滤器，同时尝试停止 Inspect 服务。上游无此功能。
+// ============================================================================
+static bool LtsWfpNameHit(LPCWSTR s)
 {
 	if (!s || !*s) return false;
 	WCHAR buf[512];
@@ -76,7 +89,7 @@ static bool GuidInList(const std::vector<GUID>& list, const GUID& g)
 	}
 	return false;
 }
-static int KClearWfpFilters()
+static int LtsClearWfpFilters()
 {
 	HANDLE engine = NULL;
 	FWPM_SESSION0 session;
@@ -91,8 +104,8 @@ static int KClearWfpFilters()
 	if (FwpmProviderCreateEnumHandle0(engine, NULL, &hEnum) == ERROR_SUCCESS) {
 		if (FwpmProviderEnum0(engine, hEnum, 0xFFFFFFFF, &provs, &provCount) == ERROR_SUCCESS) {
 			for (UINT32 i = 0; i < provCount; i++) {
-				if (WfpNameHit(provs[i]->displayData.name) || WfpNameHit(provs[i]->displayData.description) ||
-					WfpNameHit(provs[i]->serviceName))
+				if (LtsWfpNameHit(provs[i]->displayData.name) || LtsWfpNameHit(provs[i]->displayData.description) ||
+					LtsWfpNameHit(provs[i]->serviceName))
 					suspectProv.push_back(provs[i]->providerKey);
 			}
 			FwpmFreeMemory0((void**)&provs);
@@ -107,7 +120,7 @@ static int KClearWfpFilters()
 	if (FwpmSubLayerCreateEnumHandle0(engine, NULL, &hEnum) == ERROR_SUCCESS) {
 		if (FwpmSubLayerEnum0(engine, hEnum, 0xFFFFFFFF, &subs, &subCount) == ERROR_SUCCESS) {
 			for (UINT32 i = 0; i < subCount; i++) {
-				if (WfpNameHit(subs[i]->displayData.name) || WfpNameHit(subs[i]->displayData.description) ||
+				if (LtsWfpNameHit(subs[i]->displayData.name) || LtsWfpNameHit(subs[i]->displayData.description) ||
 					(subs[i]->providerKey && GuidInList(suspectProv, *subs[i]->providerKey)))
 					suspectSub.push_back(subs[i]->subLayerKey);
 			}
@@ -127,7 +140,7 @@ static int KClearWfpFilters()
 				bool match = false;
 				if (f->providerKey && GuidInList(suspectProv, *f->providerKey)) match = true;
 				if (GuidInList(suspectSub, f->subLayerKey)) match = true;
-				if (WfpNameHit(f->displayData.name) || WfpNameHit(f->displayData.description)) match = true;
+				if (LtsWfpNameHit(f->displayData.name) || LtsWfpNameHit(f->displayData.description)) match = true;
 				if (match && FwpmFilterDeleteById0(engine, f->filterId) == ERROR_SUCCESS) removed++;
 			}
 			FwpmFreeMemory0((void**)&filters);
@@ -141,7 +154,7 @@ static int KClearWfpFilters()
 	FwpmEngineClose0(engine);
 	return removed;
 }
-static int KStopInspectService()
+static int LtsStopInspectService()
 {
 	SC_HANDLE scm = OpenSCManager(NULL, NULL, SC_MANAGER_CONNECT);
 	if (!scm) return -1;
@@ -156,17 +169,21 @@ static int KStopInspectService()
 	CloseServiceHandle(scm);
 	return stopped;
 }
-static void KClearNetworkLimit()
+static void LtsClearNetworkLimit()
 {
 	static bool tried = false;
-	int removed = KClearWfpFilters();
-	int stopped = KStopInspectService();
+	int removed = LtsClearWfpFilters();
+	int stopped = LtsStopInspectService();
 	if (!tried || removed > 0 || stopped > 0) {
 		tried = true;
-		currentLogger->Log(L"[NetGuard] Inspect service stop=%d, WFP filters removed=%d", stopped, removed);
+		currentLogger->Log(L"[NetGuard] 停止 Inspect 服务=%d，清理 WFP 过滤器=%d", stopped, removed);
 	}
 }
-static void KillHelperProcesses()
+// ============================================================================
+// [Lenovo] 辅助进程清理
+// 结束黑屏/键盘锁/设备控制等辅助进程（blacksl、pdelkeyb、devicecontrol、processprotect）。
+// ============================================================================
+static void LtsKillHelperProcesses()
 {
 	if (!current_system_process) return;
 	static const WCHAR* kHelperKeys[] = { L"blacksl", L"pdelkeyb", L"devicecontrol", L"processprotect" };
@@ -180,7 +197,7 @@ static void KillHelperProcesses()
 		for (int i = 0; i < 4; i++) {
 			if (NameHasKey(p->ImageName.Buffer, p->ImageName.Length / (int)sizeof(WCHAR), kHelperKeys[i])) {
 				if (KillOneProcess(pid) && lastKilledPid != pid) {
-					currentLogger->Log(L"[Kill] helper process terminated : %s [%d]", p->ImageName.Buffer, pid);
+					currentLogger->Log(L"[Kill] 已结束辅助进程：%s [%d]", p->ImageName.Buffer, pid);
 					lastKilledPid = pid;
 				}
 				break;
@@ -254,7 +271,7 @@ void TrainerWorkerInternal::Start()
 
 		//Settings
 		
-		KClearNetworkLimit();
+		LtsClearNetworkLimit();
 		SetTimer(hWndMain, TIMER_CK, setCkInterval, TimerProc);
 		SetTimer(hWndMain, TIMER_RESET_PID, 2000, TimerProc);
 
@@ -331,7 +348,7 @@ void TrainerWorkerInternal::HandleMessageFromVirus(LPCWSTR buf)
 			else if (arr[1] == L"gbtop") ManualTop(true);
 			else if (arr[1] == L"showhelp" && _Callback) _Callback->OnShowHelp();
 			else if (arr[1] == L"wtf") {
-				//锟斤拷锟斤拷锟剿达拷锟斤拷锟侥匡拷辏拷锟斤拷锟斤拷锟斤拷锟阶刺?
+				//插入了错误的目标，现在重置状态
 					DWORD pid = _wtol(arr[2].c_str());
 				AddFilterdPid(pid);
 
@@ -339,7 +356,7 @@ void TrainerWorkerInternal::HandleMessageFromVirus(LPCWSTR buf)
 					_StudentMainFileLocated = false;
 				_StudentMainPid = 0;
 
-				currentLogger->Log(L"锟斤拷锟斤拷锟斤拷锟斤拷值锟?Student.exe");
+				currentLogger->Log(L"插入了奇怪的 Student.exe");
 
 				UpdateState();
 				UpdateStudentMainInfo(false);
@@ -370,7 +387,7 @@ void TrainerWorkerInternal::SendMessageToVirus(LPCWSTR buf)
 bool TrainerWorkerInternal::Kill(bool autoWork)
 {
 	if (_StudentMainPid <= 4) {
-		currentLogger->LogError(L"未锟揭碉拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷");
+		currentLogger->LogError(L"未找到学生端主进程");
 		return false;
 	}
 	if (_StudentMainControlled){
@@ -404,7 +421,7 @@ bool TrainerWorkerInternal::Kill(bool autoWork)
 			return true;
 		}
 		else {
-			currentLogger->LogError(L"锟津开斤拷锟教达拷锟斤拷0x%08X锟斤拷锟斤拷锟街讹拷锟斤拷锟斤拷", status);
+			currentLogger->LogError(L"打开进程错误：0x%08X，请手动结束", status);
 			return false;
 		}
 	}
@@ -420,7 +437,7 @@ bool TrainerWorkerInternal::Kill(bool autoWork)
 	else {
 		if (status == STATUS_ACCESS_DENIED) goto FORCEKILL;
 		else if (status != STATUS_INVALID_CID && status != STATUS_INVALID_HANDLE) {
-			currentLogger->LogError(L"锟斤拷锟斤拷锟斤拷锟教达拷锟斤拷0x%08X锟斤拷锟斤拷锟街讹拷锟斤拷锟斤拷", status);
+			currentLogger->LogError(L"打开进程错误：0x%08X，请手动结束", status);
 			if (!autoWork)
 				MessageBox(hWndMain, L"无法结束联想电子教室，您需要使用其他工具手动结束", L"LtsTrainer - 错误", MB_ICONERROR);;
 			CloseHandle(hProcess);
@@ -548,16 +565,16 @@ void TrainerWorkerInternal::RunResetPid()
 		SendMessageToVirus(L"hk:ckstat");
 	}
 
-	//Find jiyu main process
+	//查找学生端主进程
 	DWORD newPid = 0;
-		DWORD bsPid = 0;
+	DWORD bsPid = 0;
 	if (LocateBlackSlient(&bsPid)) _BlackSlientPid = bsPid;
 	else _BlackSlientPid = 0;
-		KillHelperProcesses();
+	LtsKillHelperProcesses();
 	static int netGuardTick = 0;
-	if (++netGuardTick >= 5) { netGuardTick = 0; KClearNetworkLimit(); }
+	if (++netGuardTick >= LTS_NETGUARD_TICK_INTERVAL) { netGuardTick = 0; LtsClearNetworkLimit(); }
 
-if (LocateStudentMain(&newPid)) { //锟揭碉拷锟斤拷锟斤拷
+	if (LocateStudentMain(&newPid)) { //找到学生端
 
 		if (_StudentMainPid != newPid)
 		{
@@ -567,23 +584,23 @@ if (LocateStudentMain(&newPid)) { //锟揭碉拷锟斤拷锟斤拷
 				_VirusInstalled = true;
 				_NextLoopGetCkStat = true;
 
-				currentLogger->Log(L"锟斤拷 Student.exe [%d] 注锟斤拷DLL锟缴癸拷", newPid);
+				currentLogger->Log(L"向 Student.exe [%d] 注入DLL成功", newPid);
 			}
-			else  currentLogger->LogError(L"锟斤拷 Student.exe [%d] 注锟斤拷DLL失锟斤拷", newPid);
+			else  currentLogger->LogError(L"向 Student.exe [%d] 注入DLL失败", newPid);
 
-			currentLogger->Log(L"锟斤拷锟斤拷锟斤拷 Student.exe [%d]", newPid);
+			currentLogger->Log(L"已锁定 Student.exe [%d]", newPid);
 
 			UpdateState();
 			UpdateStudentMainInfo(false);
 		}
 	}
-	else { //没锟斤拷锟揭碉拷
+	else { //没有找到
 
 		if (_StudentMainPid != 0)
 		{
 			_StudentMainPid = 0;
 
-			currentLogger->Log(L"锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷 Student.exe 锟斤拷锟剿筹拷", newPid);
+			currentLogger->Log(L"学生端主进程 Student.exe 已退出", newPid);
 
 			UpdateState();
 			UpdateStudentMainInfo(false);
@@ -596,8 +613,8 @@ if (LocateStudentMain(&newPid)) { //锟揭碉拷锟斤拷锟斤拷
 		if (_MasterHelperPid != newPid)
 		{
 			_MasterHelperPid = newPid;
-			if (InstallVirusForMaster()) currentLogger->Log(L"锟斤拷 MultiRender.exe [%d] 注锟斤拷DLL锟缴癸拷", newPid);
-			else  currentLogger->LogError(L"锟斤拷 MultiRender.exe [%d] 注锟斤拷DLL失锟斤拷", newPid);
+			if (InstallVirusForMaster()) currentLogger->Log(L"向 MultiRender.exe [%d] 注入DLL成功", newPid);
+			else  currentLogger->LogError(L"向 MultiRender.exe [%d] 注入DLL失败", newPid);
 		}
 	}
 	else {
@@ -608,8 +625,8 @@ if (LocateStudentMain(&newPid)) { //锟揭碉拷锟斤拷锟斤拷
 		if (_MultiManagerPid != newPid)
 		{
 			_MultiManagerPid = newPid;
-			if (InstallVirusForManager()) currentLogger->Log(L"[Inject] Multi.exe [%d] hooked", newPid);
-			else  currentLogger->LogError(L"[Inject] Multi.exe [%d] hook failed", newPid);
+			if (InstallVirusForManager()) currentLogger->Log(L"[Inject] 已注入 Multi.exe [%d]", newPid);
+			else  currentLogger->LogError(L"[Inject] 注入 Multi.exe [%d] 失败", newPid);
 		}
 	}
 	else {
@@ -652,33 +669,33 @@ bool TrainerWorkerInternal::KillProcess(DWORD pid, bool force)
 	NTSTATUS status = MOpenProcessNt(_StudentMainPid, &hProcess);
 	if (!NT_SUCCESS(status)) {
 		if (status == STATUS_INVALID_CID || status == STATUS_INVALID_HANDLE) {
-			currentLogger->LogError2(L"锟揭诧拷锟斤拷锟斤拷锟斤拷 [%d] ", pid);
+			currentLogger->LogError2(L"找不到进程 [%d] ", pid);
 			return true;
 		}
 		else {
-			currentLogger->LogError2(L"锟津开斤拷锟斤拷 [%d] 锟斤拷锟斤拷0x%08X锟斤拷锟斤拷锟街讹拷锟斤拷锟斤拷", pid);
+			currentLogger->LogError2(L"打开进程 [%d] 错误：0x%08X，请手动结束", pid);
 			return false;
 		}
 	}
 	status = MTerminateProcessNt(0, hProcess);
 	if (NT_SUCCESS(status)) {
-		currentLogger->Log(L"锟斤拷锟斤拷 [%d] 锟斤拷锟斤拷锟缴癸拷", pid);
+		currentLogger->Log(L"进程 [%d] 结束成功", pid);
 		CloseHandle(hProcess);
 		return TRUE;
 	}
 	else {
 		if (status == STATUS_ACCESS_DENIED) {
 			if (force) goto FORCEKILL;
-			else currentLogger->LogError2(L"锟斤拷锟斤拷锟斤拷锟斤拷 [%d] 锟斤拷锟襟：拒撅拷锟斤拷锟绞★拷锟缴筹拷锟斤拷使锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷", pid);
+			else currentLogger->LogError2(L"结束进程 [%d] 错误：拒绝访问。可尝试使用驱动结束", pid);
 			CloseHandle(hProcess);
 		}
 		else if (status != STATUS_INVALID_CID && status != STATUS_INVALID_HANDLE) {
-			currentLogger->LogError2(L"锟斤拷锟斤拷锟斤拷锟斤拷 [%d] 锟斤拷锟斤拷0x%08X锟斤拷锟斤拷锟街讹拷锟斤拷锟斤拷", pid);
+			currentLogger->LogError2(L"打开进程 [%d] 错误：0x%08X，请手动结束", pid);
 			CloseHandle(hProcess);
 			return false;
 		}
 		else if (status == STATUS_INVALID_CID || status == STATUS_INVALID_HANDLE) {
-			currentLogger->LogError2(L"锟揭诧拷锟斤拷锟斤拷锟斤拷 [%d] ", pid);
+			currentLogger->LogError2(L"找不到进程 [%d] ", pid);
 			CloseHandle(hProcess);
 			return true;
 		}
@@ -687,15 +704,15 @@ FORCEKILL:
 	if (XDriverLoaded())
 	{
 		if (KForceKill(_StudentMainPid, &status)) {
-			currentLogger->Log(L"锟斤拷锟斤拷 [%d] 强锟狡斤拷锟斤拷锟缴癸拷", pid);
+			currentLogger->Log(L"进程 [%d] 强制结束成功", pid);
 			CloseHandle(hProcess);
 			return true;
 		}
 		else {
-			currentLogger->LogError2(L"锟斤拷锟斤拷强锟狡斤拷锟斤拷锟斤拷锟斤拷 [%d] 锟斤拷锟斤拷0x%08X", pid);
+			currentLogger->LogError2(L"进程强制结束失败 [%d] 错误：0x%08X", pid);
 		}
 	}
-	else currentLogger->Log(L"锟斤拷锟斤拷未锟斤拷锟截ｏ拷锟睫凤拷强锟狡斤拷锟斤拷锟斤拷锟斤拷");
+	else currentLogger->Log(L"驱动未加载，无法强制结束进程");
 	CloseHandle(hProcess);
 	return false;
 }
@@ -707,14 +724,14 @@ bool TrainerWorkerInternal::ReadTopDomanPassword(BOOL forceKnock)
 	LRESULT lastError;
 
 	if (forceKnock) goto READ_EX;
-	//锟斤拷通注锟斤拷锟斤拷锟饺★拷锟斤拷锟斤拷锟斤拷锟?.0锟芥本
+	//普通注册表读取，适用于4.0版本
 
 	WCHAR Data[32];
 	if (MRegReadKeyString64And32(HKEY_LOCAL_MACHINE,
 		L"SOFTWARE\\TopDomain\\e-Learning Class Standard\\1.00",
 		L"SOFTWARE\\Wow6432Node\\TopDomain\\e-Learning Class Standard\\1.00", L"UninstallPasswd", Data, 32)) {
 		
-		if (StrEqual(Data, L"Passwd[123456]")) goto READ_EX; //6.0锟皆猴拷锟饺★拷锟斤拷锟斤拷耍锟斤拷锟斤拷锟绞綪asswd[123456]锟斤拷锟斤拷锟铰的凤拷锟斤拷锟斤拷取
+		if (StrEqual(Data, L"Passwd[123456]")) goto READ_EX; //6.0以后读取不了了，都显示Passwd[123456]，用新的方法读取
 		else {
 			_TopDomainPassword = Data;
 			_TopDomainPassword = _TopDomainPassword.substr(6, _TopDomainPassword.size() - 6);
@@ -765,13 +782,17 @@ bool TrainerWorkerInternal::AppointStudentMainLocation(LPCWSTR fullPath) {
 		_StudentMainFileLocatedByProcess = false;
 
 		currentApp->GetSettings()->SetSettingStr(L"StudentMainPath", fullPath);
-		currentLogger->Log(L"锟缴癸拷锟街讹拷锟斤拷位锟斤拷锟斤拷锟斤拷咏锟斤拷锟轿伙拷茫锟?%s", fullPath);
+		currentLogger->Log(L"成功手动定位学生端位置： %s", fullPath);
 
 		UpdateStudentMainInfo(false);
 		return true;
 	}
 	return false;
 }
+// ============================================================================
+// [Lenovo] 学生端定位
+// 按「卸载项 → 用户指定 → 已知目录 → 运行键 → 进程扫描 → 旧极域路径」六级回退。
+// ============================================================================
 bool TrainerWorkerInternal::LocateStudentMainLocation()
 {
 	// 1) uninstall entry of legacy e-Learning class
@@ -938,12 +959,12 @@ bool TrainerWorkerInternal::LocateStudentMainLocation()
 
 	// 6) legacy JiYu paths
 	LPCWSTR mabeInHere[6] = {
-		L"c:\\Program Files\\Mythware\\锟斤拷锟斤拷锟斤拷霉锟斤拷锟较低筹拷锟斤拷锟絍6.0 2016 锟斤拷锟斤拷锟斤拷\\StudentMain.exe",
+		L"c:\\Program Files\\Mythware\\极域课堂管理系统软件V6.0 2016 豪华版\\StudentMain.exe",
 		L"C:\\Program Files\\Mythware\\e-Learning Class\\StudentMain.exe",
-		L"C:\\Program Files (x86)\\Mythware\\锟斤拷锟斤拷锟斤拷霉锟斤拷锟较低筹拷锟斤拷锟絍6.0 2016 锟斤拷锟斤拷锟斤拷\\StudentMain.exe",
+		L"C:\\Program Files (x86)\\Mythware\\极域课堂管理系统软件V6.0 2016 豪华版\\StudentMain.exe",
 		L"C:\\Program Files (x86)\\Mythware\\e - Learning Class\\StudentMain.exe",
 		L"C:\\e-Learning Class\\StudentMain.exe",
-		L"c:\\锟斤拷锟斤拷锟斤拷霉锟斤拷锟较低筹拷锟斤拷锟絍6.0 2016 锟斤拷锟斤拷锟斤拷\\StudentMain.exe",
+		L"c:\\极域课堂管理系统软件V6.0 2016 豪华版\\StudentMain.exe",
 	};
 	for (int i = 0; i < 6; i++) {
 		if (Path::Exists(mabeInHere[i])) {
@@ -970,20 +991,20 @@ bool TrainerWorkerInternal::LocateStudentMain(DWORD *outFirstPid)
 				if (NT_SUCCESS(MOpenProcessNt((DWORD)p->ProcessId, &hProcess))) {
 					WCHAR buffer[MAX_PATH];
 					if (MGetProcessFullPathEx(hProcess, buffer)) {
-						//锟斤拷锟絜xe锟斤拷同目录锟斤拷锟角凤拷锟斤拷锟?LibTDMaster.dll 锟斤拷锟斤拷锟斤拷锟斤拷锟脚筹拷
+						//检查exe的同目录下是否有 StudentLogic.dll 以确认是学生端
 						WCHAR exePath[MAX_PATH];
 						wcscpy_s(exePath, buffer);
 						PathRemoveFileSpec(buffer);
 						wcscat_s(buffer, L"\\StudentLogic.dll");
 						if (!PathFileExists(buffer)) {
 							AddFilterdPid((DWORD)p->ProcessId);
-							currentLogger->Log(L"锟斤拷值锟?Student.exe [%d]", (DWORD)p->ProcessId);
+							currentLogger->Log(L"忽略 Student.exe [%d]：同目录缺少 StudentLogic.dll", (DWORD)p->ProcessId);
 							continue;
 						}
 
-						//Exe 确锟斤拷位锟斤拷
+						//Exe 确定位置
 						if (!_StudentMainFileLocated) {
-							currentLogger->Log(L"通锟斤拷锟斤拷锟斤拷 Student.exe [%d] 锟斤拷位锟斤拷位锟矫ｏ拷 %s", (DWORD)p->ProcessId, exePath);
+							currentLogger->Log(L"通过进程找到 Student.exe [%d] 的位置：%s", (DWORD)p->ProcessId, exePath);
 							_StudentMainPath = exePath;
 							_StudentMainFileLocated = true;
 							_StudentMainFileLocatedByProcess = true;
@@ -1170,13 +1191,13 @@ bool TrainerWorkerInternal::InjectDll(DWORD pid, LPCWSTR dllPath)
 	HANDLE hRemoteProcess;
 	NTSTATUS ntStatus = MOpenProcessNt(pid, &hRemoteProcess);
 	if (!NT_SUCCESS(ntStatus)) {
-		currentLogger->LogError2(L"InjectDll: open process failed 0x%08X", ntStatus);
+		currentLogger->LogError2(L"[Inject] 打开进程失败 0x%08X", ntStatus);
 		return FALSE;
 	}
 
 	FARPROC pLoadLibraryW = GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "LoadLibraryW");
 	if (!pLoadLibraryW) {
-		currentLogger->LogError2(L"InjectDll: cannot resolve LoadLibraryW");
+		currentLogger->LogError2(L"[Inject] 无法获取 LoadLibraryW 地址");
 		CloseHandle(hRemoteProcess);
 		return FALSE;
 	}
@@ -1184,14 +1205,14 @@ bool TrainerWorkerInternal::InjectDll(DWORD pid, LPCWSTR dllPath)
 	SIZE_T pathBytes = (wcslen(dllPath) + 1) * sizeof(WCHAR);
 	LPVOID pRemotePath = VirtualAllocEx(hRemoteProcess, NULL, pathBytes, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
 	if (!pRemotePath) {
-		currentLogger->LogError2(L"InjectDll: VirtualAllocEx failed %d", GetLastError());
+		currentLogger->LogError2(L"[Inject] VirtualAllocEx 失败 %d", GetLastError());
 		CloseHandle(hRemoteProcess);
 		return FALSE;
 	}
 
 	SIZE_T written = 0;
 	if (!WriteProcessMemory(hRemoteProcess, pRemotePath, (LPVOID)dllPath, pathBytes, &written) || written != pathBytes) {
-		currentLogger->LogError2(L"InjectDll: WriteProcessMemory failed %d (%u/%u)", GetLastError(), (unsigned)written, (unsigned)pathBytes);
+		currentLogger->LogError2(L"[Inject] WriteProcessMemory 失败 %d（已写入 %u/%u）", GetLastError(), (unsigned)written, (unsigned)pathBytes);
 		VirtualFreeEx(hRemoteProcess, pRemotePath, 0, MEM_RELEASE);
 		CloseHandle(hRemoteProcess);
 		return FALSE;
@@ -1199,13 +1220,13 @@ bool TrainerWorkerInternal::InjectDll(DWORD pid, LPCWSTR dllPath)
 
 	HANDLE hRemoteThread = CreateRemoteThread(hRemoteProcess, NULL, 0, (LPTHREAD_START_ROUTINE)pLoadLibraryW, pRemotePath, 0, NULL);
 	if (!hRemoteThread) {
-		currentLogger->LogError2(L"InjectDll: CreateRemoteThread failed %d", GetLastError());
+		currentLogger->LogError2(L"[Inject] 创建远程线程失败 %d", GetLastError());
 		VirtualFreeEx(hRemoteProcess, pRemotePath, 0, MEM_RELEASE);
 		CloseHandle(hRemoteProcess);
 		return FALSE;
 	}
 
-	DWORD waitResult = WaitForSingleObject(hRemoteThread, 1500);
+	DWORD waitResult = WaitForSingleObject(hRemoteThread, LTS_INJECT_WAIT_MS);
 	DWORD exitCode = 0;
 	GetExitCodeThread(hRemoteThread, &exitCode);
 	CloseHandle(hRemoteThread);
@@ -1213,30 +1234,30 @@ bool TrainerWorkerInternal::InjectDll(DWORD pid, LPCWSTR dllPath)
 	CloseHandle(hRemoteProcess);
 
 	if (waitResult == WAIT_TIMEOUT) {
-		currentLogger->LogWarn(L"InjectDll: remote thread still busy, assume DLL loaded : %s", dllPath);
+		currentLogger->LogWarn(L"[Inject] 远程线程仍在运行，按已加载处理：%s", dllPath);
 		return TRUE;
 	}
 	if (exitCode == 0) {
-		currentLogger->LogError2(L"InjectDll: remote LoadLibraryW returned NULL, DLL not loaded : %s", dllPath);
+		currentLogger->LogError2(L"[Inject] 远程 LoadLibraryW 返回 NULL，DLL 未加载：%s", dllPath);
 		return FALSE;
 	}
-	currentLogger->Log(L"InjectDll: DLL loaded (module 0x%08X) : %s", exitCode, dllPath);
+	currentLogger->Log(L"[Inject] DLL 已加载（模块 0x%08X）：%s", exitCode, dllPath);
 	return TRUE;
 }
 bool TrainerWorkerInternal::UnInjectDll(DWORD pid, LPCWSTR moduleName)
 {
 	HANDLE hProcess;
-	//锟津开斤拷锟斤拷
+	//打开进程
 	NTSTATUS ntStatus = MOpenProcessNt(pid, &hProcess);
 	if (!NT_SUCCESS(ntStatus)) {
-		currentLogger->LogError2(L"卸锟截诧拷锟斤拷失锟杰ｏ拷锟津开斤拷锟斤拷失锟杰ｏ拷0x%08X", ntStatus);
+		currentLogger->LogError2(L"卸载模块失败：打开进程失败：0x%08X", ntStatus);
 		return FALSE;
 	}
 	DWORD pszLibFileRemoteSize = sizeof(wchar_t) * (lstrlen(moduleName) + 1);
 	wchar_t *pszLibFileRemote;
-	//使锟斤拷VirtualAllocEx锟斤拷锟斤拷锟斤拷远锟教斤拷锟教碉拷锟节达拷锟街凤拷占锟斤拷锟斤拷DLL锟侥硷拷锟斤拷锟秸硷拷
+	//使用VirtualAllocEx函数在远程进程的内存地址空间分配DLL文件名空间
 	pszLibFileRemote = (wchar_t *)VirtualAllocEx(hProcess, NULL, pszLibFileRemoteSize, MEM_COMMIT, PAGE_READWRITE);
-	//使锟斤拷WriteProcessMemory锟斤拷锟斤拷锟斤拷DLL锟斤拷路锟斤拷锟斤拷写锟诫到远锟教斤拷锟教碉拷锟节达拷占锟?
+	//使用WriteProcessMemory函数将DLL的路径名写入到远程进程的内存空间
 		WriteProcessMemory(hProcess, pszLibFileRemote, (void *)moduleName, pszLibFileRemoteSize, NULL);
 
 	DWORD dwHandle;
@@ -1244,26 +1265,26 @@ bool TrainerWorkerInternal::UnInjectDll(DWORD pid, LPCWSTR moduleName)
 	LPVOID pFunc = GetProcAddress(GetModuleHandle(TEXT("Kernel32")), "GetModuleHandleW");
 	HANDLE hThread = CreateRemoteThread(hProcess, NULL, 0, (LPTHREAD_START_ROUTINE)pFunc, pszLibFileRemote, 0, &dwID);
 	if (!hThread) {
-		currentLogger->LogError2(L"卸锟截诧拷锟斤拷失锟杰ｏ拷锟斤拷锟斤拷远锟斤拷锟竭筹拷失锟杰ｏ拷%d", GetLastError());
+		currentLogger->LogError2(L"卸载模块失败：创建远程线程失败：%d", GetLastError());
 		return FALSE;
 	}
 
-	// 锟饺达拷GetModuleHandle锟斤拷锟斤拷锟斤拷锟?
+	// 等待GetModuleHandle运行完毕
 		WaitForSingleObject(hThread, INFINITE);
-	// 锟斤拷锟紾etModuleHandle锟侥凤拷锟斤拷值
+	// 获得GetModuleHandle的返回值
 	GetExitCodeThread(hThread, &dwHandle);
-	// 锟酵凤拷目锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟侥空硷拷
+	// 释放目标进程中申请的空间
 	VirtualFreeEx(hProcess, pszLibFileRemote, pszLibFileRemoteSize, MEM_DECOMMIT);
 	CloseHandle(hThread);
-	// 使目锟斤拷锟斤拷痰锟斤拷锟紽reeLibrary锟斤拷卸锟斤拷DLL
+	// 使目标进程调用FreeLibrary，卸载DLL
 	pFunc = GetProcAddress(GetModuleHandle(TEXT("Kernel32")), "FreeLibrary"); ;
 	hThread = CreateRemoteThread(hProcess, NULL, 0, (LPTHREAD_START_ROUTINE)pFunc, (LPVOID)dwHandle, 0, &dwID);
 	if (!hThread) {
-		currentLogger->LogError2(L"卸锟截诧拷锟斤拷失锟杰ｏ拷锟斤拷锟斤拷远锟斤拷锟竭筹拷失锟杰ｏ拷%d", GetLastError());
+		currentLogger->LogError2(L"卸载模块失败：创建远程线程失败：%d", GetLastError());
 		return FALSE;
 	}
 	
-	// 锟饺达拷FreeLibrary卸锟斤拷锟斤拷锟?
+	// 等待FreeLibrary卸载完毕
 		WaitForSingleObject(hThread, INFINITE);
 	CloseHandle(hThread);
 	CloseHandle(hProcess);
@@ -1274,16 +1295,16 @@ bool TrainerWorkerInternal::UnLoadAllVirus()
 {
 	if (_MultiManagerPid > 4) {
 		if (UnInjectDll(_MultiManagerPid, L"LtsTrainerHooks.dll"))
-			currentLogger->Log(L"[Unload] Multi.exe unhooked");
+			currentLogger->Log(L"[Unload] 已卸载 Multi.exe 的注入");
 	}
 	if (_MasterHelperPid > 4) {
 		if (UnInjectDll(_MasterHelperPid, L"LtsTrainerHooks.dll"))
-			currentLogger->Log(L"锟斤拷强锟斤拷卸锟斤拷 MasterHelper 锟斤拷锟斤拷");
+			currentLogger->Log(L"已强制卸载 MultiRender 模块");
 		//KillProcess(_MasterHelperPid, false);
 	}
 	if (_StudentMainPid > 4)
 		if (UnInjectDll(_StudentMainPid, L"LtsTrainerHooks.dll"))
-			currentLogger->Log(L"锟斤拷强锟斤拷卸锟斤拷 StudentMain 锟斤拷锟斤拷");
+			currentLogger->Log(L"已强制卸载 Student 模块");
 
 	return false;
 }
@@ -1324,14 +1345,14 @@ void TrainerWorkerInternal::FakeFull(bool fk) {
 
 			}*/
 			_FakeBroadcastFull = true;
-			currentLogger->Log(L"锟斤拷锟斤拷锟姐播锟斤拷锟节硷拷装全锟斤拷状态");
+			currentLogger->Log(L"调整广播窗口假装全屏状态");
 		}
 		else {
 			_FakeBroadcastFull = false;
-			FixWindow(_CurrentBroadcastWnd, (LPWSTR)L"锟斤拷幕锟姐播");
+			FixWindow(_CurrentBroadcastWnd, (LPWSTR)L"屏幕广播");
 			int w = (int)((double)screenWidth * (3.0 / 4.0)), h = (int)((double)screenHeight * (double)(4.0 / 5.0));
 			SetWindowPos(_CurrentBroadcastWnd, 0, (screenWidth - w) / 2, (screenHeight - h) / 2, w, h, SWP_NOZORDER | SWP_SHOWWINDOW);
-			currentLogger->Log(L"取锟斤拷锟姐播锟斤拷锟节硷拷装全锟斤拷状态");
+			currentLogger->Log(L"取消广播窗口假装全屏状态");
 		}
 	}
 	if (_CurrentBlackScreenWnd) 
@@ -1343,12 +1364,12 @@ void TrainerWorkerInternal::FakeFull(bool fk) {
 			SendMessage(_CurrentBlackScreenWnd, WM_SIZE, 0, MAKEWPARAM(screenWidth, screenHeight));
 			SendMessage(_CurrentBlackScreenWnd, WM_SIZE, 0, MAKEWPARAM(screenWidth, screenHeight));
 			_FakeBlackScreenFull = true;
-			currentLogger->Log(L"锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟节硷拷装全锟斤拷状态");
+			currentLogger->Log(L"调整黑屏窗口假装全屏状态");
 		}
 		else {
 			_FakeBlackScreenFull = false;
 			FixWindow(_CurrentBlackScreenWnd, (LPWSTR)L"BlackScreen Window");
-			currentLogger->Log(L"取锟斤拷锟斤拷锟斤拷锟斤拷锟节硷拷装全锟斤拷状态");
+			currentLogger->Log(L"取消黑屏窗口假装全屏状态");
 		}
 	}
 	if (!fk && !_CurrentBlackScreenWnd && !_CurrentBroadcastWnd && (_FakeBlackScreenFull || _FakeBroadcastFull)) {
@@ -1368,7 +1389,7 @@ void TrainerWorkerInternal::ManualFull(bool fk)
 			SendMessage(_CurrentBroadcastWnd, WM_SIZE, 0, MAKEWPARAM(screenWidth, screenHeight));
 		}
 		else {
-			FixWindow(_CurrentBroadcastWnd, (LPWSTR)L"锟斤拷幕锟姐播");
+			FixWindow(_CurrentBroadcastWnd, (LPWSTR)L"屏幕广播");
 			int w = (int)((double)screenWidth * (3.0 / 4.0)), h = (int)((double)screenHeight * (double)(4.0 / 5.0));
 			SetWindowPos(_CurrentBroadcastWnd, 0, (screenWidth - w) / 2, (screenHeight - h) / 2, w, h, SWP_NOZORDER | SWP_SHOWWINDOW);
 		}
@@ -1402,7 +1423,11 @@ bool TrainerWorkerInternal::IsBlackSlientWindow(HWND hWnd) {
 	GetWindowThreadProcessId(hWnd, &pid);
 	return pid == _BlackSlientPid;
 }
-bool TrainerWorkerInternal::IsMultiRenderClassWindow(HWND hWnd) {
+// ============================================================================
+// [Lenovo] 窗口判定
+// 联想用 MultiRenderWindowClass 承载广播画面，极域用窗口标题判定。
+// ============================================================================
+bool TrainerWorkerInternal::LtsIsMultiRenderWindow(HWND hWnd) {
 	WCHAR cls[128];
 	if (!GetClassNameW(hWnd, cls, 128)) return false;
 	return StringHlp::StrEqualW(cls, L"MultiRenderWindowClass");
@@ -1420,7 +1445,7 @@ bool TrainerWorkerInternal::CheckIsTargetWindow(LPWSTR text, HWND hWnd) {
 		_CurrentBlackScreenWnd = hWnd;
 		if (_FakeBlackScreenFull) return false;
 	}
-	else if (CheckWindowTextIsGb(text) || IsMultiRenderClassWindow(hWnd)) {
+	else if (CheckWindowTextIsGb(text) || LtsIsMultiRenderWindow(hWnd)) {
 		b = true;
 		_LastResoveBroadcastWindow = true;
 		_CurrentBroadcastWnd = hWnd;
@@ -1520,14 +1545,14 @@ LRESULT CALLBACK TrainerWorkerInternal::CBTProc(int nCode, WPARAM wParam, LPARAM
 	switch (nCode)
 	{
 	case HCBT_ACTIVATE: {
-		// 锟斤拷锟斤拷wParam锟叫撅拷锟斤拷message box锟侥撅拷锟?
+		// 现在wParam中就是message box的句柄
 			HWND hWnd = (HWND)wParam;
 		HWND hWndOwner = GetWindow(hWnd, GW_OWNER);
 
-		// 锟斤拷锟斤拷锟窖撅拷锟斤拷锟斤拷message box锟侥撅拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷锟斤拷蔷涂锟斤拷远锟斤拷锟絤essage box锟斤拷!
+		// 我们已经有了message box的句柄，在这里我们就可以定制message box了!
 		if (hWndOwner && hWndOwner  == currentTrainerWorker->hWndMain)
 		{
-			//锟斤拷锟斤拷锟节革拷锟斤拷锟节撅拷锟斤拷
+			//窗口在父窗口居中
 			RECT rect; GetWindowRect(hWnd, &rect);
 			RECT rectParent; GetWindowRect(hWndOwner, &rectParent);
 			rect.left = ((rectParent.right - rectParent.left) - (rect.right - rect.left)) / 2 + rectParent.left;
@@ -1543,7 +1568,7 @@ LRESULT CALLBACK TrainerWorkerInternal::CBTProc(int nCode, WPARAM wParam, LPARAM
 
 bool UnDecryptJiyuKnock(BYTE* Data, DWORD cbData, WCHAR* ss)
 {
-	//锟斤拷锟斤拷锟斤拷拇锟斤拷锟?
+	//反编译的代码
 		__try {
 		DWORD v5; // esi
 		DWORD v6; // ecx

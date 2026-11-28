@@ -64,6 +64,22 @@ msbuild JiYuTrainer.sln /t:JiYuTrainer /p:Configuration=Release /p:Platform=x86 
 
 产物：`Release\LtsTrainer.exe` + `Release\LtsTrainerHooks.dll`。
 
+**构建前置（干净克隆即可编译）**
+
+| 项 | 说明 |
+| --- | --- |
+| `Release/sciter.lib` | x86 导入库，只导出 `SciterAPI` 一个符号，**已随仓库提供**。缺失会让 UI 工程 LNK1104。若需重建：`dumpbin /exports sciter.dll` + `lib /def:sciter.def /machine:x86 /out:Release/sciter.lib` |
+| `JiYuTrainerDriver` | 工程保留，但**不参与默认构建**（`.sln` 中已摘掉 `Build.0`）。它需要 WDK 8.1 + 签名，只在 32 位系统下有意义，非必需 |
+| `thirdparty/duilib` | 上游没有、本分支也不使用，源码零引用；保持原样，不与任何工程链接 |
+
+**代码分区约定**
+
+- 无标记的代码 = 上游极域实现，尽量保持原样，便于与上游比对。
+- `// [Lenovo]` = 联想适配：目标定位、注入对象、窗口判定、键鼠解锁、网络限制拦截。
+- 联想新增的常量集中在 `TrainerWorker.cpp` 与 `JiYuTrainerHooks.cpp` 顶部的 `LTS_*` 宏，数值与改造前一致。
+- 联想新增的函数以 `Lts` 前缀命名（`LtsClearWfpFilters`、`LtsKillHelperProcesses`、`LtsIsMultiRenderWindow`），上游函数名一律不改。
+
+
 ### 文件编码约定
 
 | 文件 | 编码 |

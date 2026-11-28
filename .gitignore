@@ -2,6 +2,8 @@
 /Debug/
 /Release/JiYuTrainer.ini
 *.lib
+# sciter 导入库（仅一个 SciterAPI 导出），必须随仓库提供，否则 UI 工程链接失败
+!Release/sciter.lib
 *.pdb
 *.idb
 *.lnk
@@ -21,4 +23,5 @@
 *.bat
 *.enc
 *.recipe
+/.build/
 
