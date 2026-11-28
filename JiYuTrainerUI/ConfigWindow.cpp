@@ -209,8 +209,8 @@ void InitSettings(HWND hDlg) {
 	CheckDlgButton(hTabDebug, IDC_CHECK_INI_22, currentSettings->GetSettingBool(L"InjectMasterHelper", false) ? BST_CHECKED : BST_UNCHECKED);
 	CheckDlgButton(hTabDebug, IDC_CHECK_INI_23, currentSettings->GetSettingBool(L"InjectProcHelper64", false) ? BST_CHECKED : BST_UNCHECKED);
 
-	int HotKeyFakeFull = currentSettings->GetSettingInt(L"HotKeyFakeFull", 1606);
-	int HotKeyShowHide = currentSettings->GetSettingInt(L"HotKeyShowHide", 1604);
+	int HotKeyFakeFull = currentSettings->GetSettingInt(L"HotKeyFakeFull", 1868);
+	int HotKeyShowHide = currentSettings->GetSettingInt(L"HotKeyShowHide", 1612);
 
 	SendDlgItemMessage(hTabMore, IDC_HOTKEY_FK, HKM_SETHOTKEY, HotKeyFakeFull, NULL);
 	SendDlgItemMessage(hTabMore, IDC_HOTKEY_SHOWHIDE, HKM_SETHOTKEY, HotKeyShowHide, NULL);

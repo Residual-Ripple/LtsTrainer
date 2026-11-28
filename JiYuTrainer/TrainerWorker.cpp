@@ -67,7 +67,7 @@ static bool WfpNameHit(LPCWSTR s)
 	_wcslwr_s(buf, 512);
 	return wcsstr(buf, L"inspect") != NULL || wcsstr(buf, L"zds") != NULL ||
 		wcsstr(buf, L"wfp-traffic") != NULL || wcsstr(buf, L"neicloud") != NULL ||
-		wcsstr(buf, L"mmc") != NULL || wcsstr(buf, L"ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½") != NULL;
+		wcsstr(buf, L"mmc") != NULL || wcsstr(buf, L"ÍøÂçÏÞÖÆ") != NULL;
 }
 static bool GuidInList(const std::vector<GUID>& list, const GUID& g)
 {
@@ -221,8 +221,8 @@ void TrainerWorkerInternal::Init()
 	hDesktop = OpenDesktop(L"Default", 0, FALSE, DESKTOP_ENUMERATE);
 	UpdateScreenSize();
 
-	if (LocateStudentMainLocation()) currentLogger->Log(L"ï¿½Ñ¶ï¿½Î»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ó½ï¿½ï¿½ï¿½Î»ï¿½Ã£ï¿½ %s", _StudentMainPath.c_str());
-	else currentLogger->LogWarn(L"ï¿½Þ·ï¿½ï¿½ï¿½Î»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ó½ï¿½ï¿½ï¿½Î»ï¿½ï¿½");
+	if (LocateStudentMainLocation()) currentLogger->Log(L"ÒÑ¶¨Î»ÁªÏëµç×Ó½ÌÊÒÎ»ÖÃ£º %s", _StudentMainPath.c_str());
+	else currentLogger->LogWarn(L"ÎÞ·¨¶¨Î»ÁªÏëµç×Ó½ÌÊÒÎ»ÖÃ");
 
 	UpdateState();
 	UpdateStudentMainInfo(false);
@@ -331,15 +331,15 @@ void TrainerWorkerInternal::HandleMessageFromVirus(LPCWSTR buf)
 			else if (arr[1] == L"gbtop") ManualTop(true);
 			else if (arr[1] == L"showhelp" && _Callback) _Callback->OnShowHelp();
 			else if (arr[1] == L"wtf") {
-				//ï¿½ï¿½ï¿½ï¿½ï¿½Ë´ï¿½ï¿½ï¿½ï¿½Ä¿ï¿½ê£¬ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½×´Ì¬
-				DWORD pid = _wtol(arr[2].c_str());
+				//ï¿½ï¿½ï¿½ï¿½ï¿½Ë´ï¿½ï¿½ï¿½ï¿½Ä¿ï¿½ê£¬ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½×´Ì?
+					DWORD pid = _wtol(arr[2].c_str());
 				AddFilterdPid(pid);
 
 				if (_StudentMainFileLocatedByProcess)
 					_StudentMainFileLocated = false;
 				_StudentMainPid = 0;
 
-				currentLogger->Log(L"ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Öµï¿½ Student.exe");
+				currentLogger->Log(L"ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Öµï¿?Student.exe");
 
 				UpdateState();
 				UpdateStudentMainInfo(false);
@@ -378,8 +378,8 @@ bool TrainerWorkerInternal::Kill(bool autoWork)
 		if(!vkill){
 			MSGBOXPARAMSW mbp = { 0 };
 			mbp.hwndOwner = hWndMain;
-			mbp.lpszCaption = L"LtsTrainer - ï¿½ï¿½Ê¾";
-			mbp.lpszText = L"ï¿½ï¿½ï¿½Ç·ï¿½Ï£ï¿½ï¿½Ê¹ï¿½Ã²ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ð±ï¿½ï¿½Æ£ï¿½";
+			mbp.lpszCaption = L"LtsTrainer - ÌáÊ¾";
+			mbp.lpszText = L"ÄúÊÇ·ñÏ£ÍûÊ¹ÓÃ²¡¶¾½øÐÐ±¬ÆÆ£¿";
 			mbp.cbSize = sizeof(MSGBOXPARAMSW);
 			mbp.dwStyle = MB_ICONEXCLAMATION | MB_TOPMOST | MB_YESNOCANCEL;
 			int drs = MessageBoxIndirect(&mbp);
@@ -422,7 +422,7 @@ bool TrainerWorkerInternal::Kill(bool autoWork)
 		else if (status != STATUS_INVALID_CID && status != STATUS_INVALID_HANDLE) {
 			currentLogger->LogError(L"ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ì´ï¿½ï¿½ï¿½0x%08Xï¿½ï¿½ï¿½ï¿½ï¿½Ö¶ï¿½ï¿½ï¿½ï¿½ï¿½", status);
 			if (!autoWork)
-				MessageBox(hWndMain, L"ï¿½Þ·ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ó½ï¿½ï¿½Ò£ï¿½ï¿½ï¿½ï¿½ï¿½ÒªÊ¹ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ö¶ï¿½ï¿½ï¿½ï¿½ï¿½", L"LtsTrainer - ï¿½ï¿½ï¿½ï¿½", MB_ICONERROR);;
+				MessageBox(hWndMain, L"ÎÞ·¨½áÊøÁªÏëµç×Ó½ÌÊÒ£¬ÄúÐèÒªÊ¹ÓÃÆäËû¹¤¾ßÊÖ¶¯½áÊø", L"LtsTrainer - ´íÎó", MB_ICONERROR);;
 			CloseHandle(hProcess);
 			return false;
 		}
@@ -437,7 +437,7 @@ bool TrainerWorkerInternal::Kill(bool autoWork)
 	}
 
 FORCEKILL:
-	if (XDriverLoaded() && MessageBox(hWndMain, L"ï¿½ï¿½Í¨ï¿½Þ·ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ë£¬ï¿½Ç·ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ë£¿\nï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ü²ï¿½ï¿½È¶ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ã¡ï¿½ï¿½ï¿½Ò²ï¿½ï¿½ï¿½ï¿½Ê¹ï¿½ï¿½ PCHunter ï¿½È°ï¿½È«ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ç¿É±ï¿½ï¿½", L"LtsTrainer - ï¿½ï¿½Ê¾", MB_ICONEXCLAMATION | MB_YESNO | MB_TOPMOST) == IDYES)
+	if (XDriverLoaded() && MessageBox(hWndMain, L"ÆÕÍ¨ÎÞ·¨½áÊøÁªÏë£¬ÊÇ·ñµ÷ÓÃÇý¶¯½áÊøÁªÏë£¿\n£¨Çý¶¯¿ÉÄÜ²»ÎÈ¶¨£¬ÇëÉ÷ÓÃ¡£ÄúÒ²¿ÉÒÔÊ¹ÓÃ PCHunter µÈ°²È«Èí¼þ½øÐÐÇ¿É±£©", L"LtsTrainer - ÌáÊ¾", MB_ICONEXCLAMATION | MB_YESNO | MB_TOPMOST) == IDYES)
 	{
 		if (KForceKill(_StudentMainPid, &status)) {
 			_StudentMainPid = 0;
@@ -447,7 +447,7 @@ FORCEKILL:
 			CloseHandle(hProcess);
 			return true;
 		}
-		else if(!autoWork) MessageBox(hWndMain, L"ï¿½ï¿½ï¿½ï¿½Ò²ï¿½Þ·ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê¹ï¿½ï¿½ PCHunter ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½É£ï¿½", L"ï¿½ï¿½ï¿½ï¿½", MB_ICONEXCLAMATION);
+		else if(!autoWork) MessageBox(hWndMain, L"Çý¶¯Ò²ÎÞ·¨½áÊø£¬ÇëÊ¹ÓÃ PCHunter ½áÊøËü°É£¡", L"LtsTrainer - ´íÎó", MB_ICONEXCLAMATION);
 	}
 	CloseHandle(hProcess);
 	return false;
@@ -461,10 +461,12 @@ bool TrainerWorkerInternal::KillStAuto()
 }
 bool TrainerWorkerInternal::Rerun(bool autoWork)
 {
+	if (_StudentMainFileLocated && !Path::Exists(_StudentMainPath.c_str())) _StudentMainFileLocated = false;
+	if (!_StudentMainFileLocated) LocateStudentMainLocation();
 	if (!_StudentMainFileLocated) {
-		currentLogger->LogWarn(L"Î´ï¿½Òµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ó½ï¿½ï¿½ï¿½");
+		currentLogger->LogWarn(L"Î´ÕÒµ½ÁªÏëµç×Ó½ÌÊÒ³ÌÐò");
 		if (!autoWork && _Callback)
-			_Callback->OnSimpleMessageCallback(L"<h5>ï¿½ï¿½ï¿½ï¿½ï¿½Þ·ï¿½ï¿½Ú´Ë¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Òµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ó½ï¿½ï¿½Ò£ï¿½ï¿½ï¿½ï¿½ï¿½Òªï¿½Ö¶ï¿½ï¿½ï¿½ï¿½ï¿½</h5>");
+			_Callback->OnSimpleMessageCallback(L"<h5>ÎÒÃÇÎÞ·¨ÔÚ´Ë¼ÆËã»úÉÏÕÒµ½ÁªÏëµç×Ó½ÌÊÒ£¬ÄúÐèÒªÊÖ¶¯Æô¶¯</h5>");
 		return false;
 	}
 	return  SysHlp::RunApplication(_StudentMainPath.c_str(), NULL);
@@ -705,7 +707,7 @@ bool TrainerWorkerInternal::ReadTopDomanPassword(BOOL forceKnock)
 	LRESULT lastError;
 
 	if (forceKnock) goto READ_EX;
-	//ï¿½ï¿½Í¨×¢ï¿½ï¿½ï¿½ï¿½ï¿½È¡ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½4.0ï¿½æ±¾
+	//ï¿½ï¿½Í¨×¢ï¿½ï¿½ï¿½ï¿½ï¿½È¡ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿?.0ï¿½æ±¾
 
 	WCHAR Data[32];
 	if (MRegReadKeyString64And32(HKEY_LOCAL_MACHINE,
@@ -763,7 +765,7 @@ bool TrainerWorkerInternal::AppointStudentMainLocation(LPCWSTR fullPath) {
 		_StudentMainFileLocatedByProcess = false;
 
 		currentApp->GetSettings()->SetSettingStr(L"StudentMainPath", fullPath);
-		currentLogger->Log(L"ï¿½É¹ï¿½ï¿½Ö¶ï¿½ï¿½ï¿½Î»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ó½ï¿½ï¿½ï¿½Î»ï¿½Ã£ï¿½ %s", fullPath);
+		currentLogger->Log(L"ï¿½É¹ï¿½ï¿½Ö¶ï¿½ï¿½ï¿½Î»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ó½ï¿½ï¿½ï¿½Î»ï¿½Ã£ï¿?%s", fullPath);
 
 		UpdateStudentMainInfo(false);
 		return true;
@@ -772,24 +774,21 @@ bool TrainerWorkerInternal::AppointStudentMainLocation(LPCWSTR fullPath) {
 }
 bool TrainerWorkerInternal::LocateStudentMainLocation()
 {
-	//×¢ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ Â·ï¿½ï¿½
+	// 1) uninstall entry of legacy e-Learning class
 	WCHAR Data[MAX_PATH];
 	if (MRegReadKeyString64And32(HKEY_LOCAL_MACHINE,
 		L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\e-Learning Class V6.0",
-		L"SOFTWARE\\Wow6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\e-Learning Class V6.0", 
+		L"SOFTWARE\\Wow6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\e-Learning Class V6.0",
 		L"DisplayIcon", Data, MAX_PATH)) {
-
 		if (Path::Exists(Data)) {
 			_StudentMainPath = Data;
 			_StudentMainFileLocated = true;
 			return true;
 		}
-		else currentLogger->Log(L"ï¿½ï¿½È¡×¢ï¿½ï¿½ï¿½ [DisplayIcon] ï¿½ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½Ð§ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ó½ï¿½ï¿½ï¿½Â·ï¿½ï¿½ : %s", Data);
 	}
-	else currentLogger->LogWarn2(L"MRegReadKeyString64And32 Failed : %s (%d)", PRINT_LAST_ERROR_STR);
 
-	//ï¿½ï¿½È¡ï¿½Ã»ï¿½Ö¸ï¿½ï¿½ï¿½ï¿½Â·ï¿½ï¿½
-	wstring appointStudentMainPath  = currentApp->GetSettings()->GetSettingStr(L"StudentMainPath", L"", MAX_PATH);
+	// 2) path appointed by user
+	wstring appointStudentMainPath = currentApp->GetSettings()->GetSettingStr(L"StudentMainPath", L"", MAX_PATH);
 	if (!StrEmepty(appointStudentMainPath.c_str()) && Path::Exists(appointStudentMainPath)) {
 		wstring fileName = Path::GetFileName(appointStudentMainPath);
 		if (StrEqual(fileName.c_str(), L"Student.exe")) {
@@ -799,18 +798,146 @@ bool TrainerWorkerInternal::LocateStudentMainLocation()
 		}
 	}
 
-	//Ö±ï¿½Ó³ï¿½ï¿½Ô²ï¿½ï¿½ï¿½
-		//Lenovo teaching system install paths (primary target)
-	static LPCWSTR ltsPaths[] = { L"C:\\Program Files (x86)\\Lenovo teaching system\\Student.exe", L"C:\\Program Files (x86)\\Lenovo teaching system\\MultiRender.exe", L"C:\\Program Files (x86)\\Lenovo teaching system\\Multi.exe", nullptr };
-	for (int li = 0; ltsPaths[li]; li++) {
-		if (Path::Exists(ltsPaths[li])) {
-			_StudentMainPath = ltsPaths[li];
-			_StudentMainFileLocated = true;
-			_StudentMainFileLocatedByProcess = false;
-			return true;
+	// 3) known Lenovo install dirs (name/language differs by version)
+	{
+		WCHAR winDrive[4] = L"C:";
+		WCHAR winDir[MAX_PATH];
+		if (GetWindowsDirectoryW(winDir, MAX_PATH) >= 3) {
+			winDrive[0] = winDir[0]; winDrive[1] = L':'; winDrive[2] = 0;
+		}
+		static LPCWSTR ltsSubDirs[] = {
+			L"\\Program Files (x86)\\Lenovo teaching system",
+			L"\\Program Files\\Lenovo teaching system",
+			L"\\Program Files\\Lenovo\\Lenovo Classroom",
+			L"\\Program Files (x86)\\Lenovo\\Lenovo Classroom",
+			L"\\Program Files\\Lenovo\\NeiCloud",
+			L"\\Program Files (x86)\\Lenovo\\NeiCloud",
+			L"\\Program Files\\Lenovo\\ÁªÏëµç×Ó½ÌÊÒ",
+			L"\\Program Files (x86)\\Lenovo\\ÁªÏëµç×Ó½ÌÊÒ",
+			L"\\Lenovo\\Lenovo Classroom",
+			L"\\NeiCloud",
+			nullptr
+		};
+		WCHAR roots[4][4];
+		int rootCount = 0;
+		wcscpy_s(roots[rootCount++], 4, winDrive);
+		static const WCHAR otherLetters[] = L"CDEF";
+		for (int i = 0; i < 4; i++) {
+			WCHAR r[4];
+			swprintf_s(r, 4, L"%c:", otherLetters[i]);
+			if (_wcsicmp(r, winDrive) != 0) wcscpy_s(roots[rootCount++], 4, r);
+		}
+		for (int ri = 0; ri < rootCount; ri++) {
+			for (int si = 0; ltsSubDirs[si]; si++) {
+				std::wstring exe = std::wstring(roots[ri]) + ltsSubDirs[si] + L"\\Student.exe";
+				if (Path::Exists(exe.c_str())) {
+					_StudentMainPath = exe;
+					_StudentMainFileLocated = true;
+					_StudentMainFileLocatedByProcess = false;
+					currentApp->GetSettings()->SetSettingStr(L"StudentMainPath", exe);
+					return true;
+				}
+			}
 		}
 	}
-LPCWSTR mabeInHere[6] = {
+
+	// 4) autostart entries
+	{
+		HKEY hkRoots[2] = { HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE };
+		LPCWSTR srcKeys[] = {
+			L"Software\\Microsoft\\Windows\\CurrentVersion\\Run",
+			L"Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Run",
+			nullptr
+		};
+		WCHAR val[1024];
+		for (int ri = 0; ri < 2; ri++) {
+			for (int ki = 0; srcKeys[ki]; ki++) {
+				HKEY k = NULL;
+				if (RegOpenKeyExW(hkRoots[ri], srcKeys[ki], 0, KEY_READ, &k) != ERROR_SUCCESS) continue;
+				for (DWORD vi = 0; ; vi++) {
+					WCHAR vname[256];
+					DWORD nameLen = 256;
+					DWORD valLen = sizeof(val);
+					DWORD type = 0;
+					if (RegEnumValueW(k, vi, vname, &nameLen, NULL, &type, (LPBYTE)val, &valLen) != ERROR_SUCCESS) break;
+					if (type != REG_SZ && type != REG_EXPAND_SZ) continue;
+					val[1023] = 0;
+					int vlen = (int)wcslen(val);
+					if (!NameHasKey(val, vlen, L"student.exe") && !NameHasKey(val, vlen, L"startup.exe")) continue;
+					std::wstring v(val);
+					if (!v.empty() && v[0] == L'"') {
+						size_t q = v.find(L'"', 1);
+						if (q != std::wstring::npos) v = v.substr(1, q - 1);
+					}
+					size_t sp = v.find_last_of(L"\\/");
+					if (sp == std::wstring::npos) continue;
+					std::wstring exe = v.substr(0, sp) + L"\\Student.exe";
+					if (!Path::Exists(exe.c_str())) continue;
+					_StudentMainPath = exe;
+					_StudentMainFileLocated = true;
+					_StudentMainFileLocatedByProcess = false;
+					currentApp->GetSettings()->SetSettingStr(L"StudentMainPath", exe);
+					RegCloseKey(k);
+					return true;
+				}
+				RegCloseKey(k);
+			}
+		}
+	}
+
+	// 5) uninstall entries (DisplayIcon)
+	{
+		LPCWSTR unKeys[] = {
+			L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall",
+			L"SOFTWARE\\Wow6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall",
+			nullptr
+		};
+		WCHAR val[1024];
+		for (int ui = 0; unKeys[ui]; ui++) {
+			HKEY k = NULL;
+			if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, unKeys[ui], 0, KEY_READ | KEY_ENUMERATE_SUB_KEYS, &k) != ERROR_SUCCESS) continue;
+			for (DWORD si = 0; ; si++) {
+				WCHAR sub[256];
+				DWORD subLen = 256;
+				if (RegEnumKeyExW(k, si, sub, &subLen, NULL, NULL, NULL, NULL) != ERROR_SUCCESS) break;
+				HKEY sk = NULL;
+				if (RegOpenKeyExW(k, sub, 0, KEY_READ, &sk) != ERROR_SUCCESS) continue;
+				DWORD valLen = sizeof(val);
+				DWORD type = 0;
+				if (RegQueryValueExW(sk, L"DisplayIcon", NULL, &type, (LPBYTE)val, &valLen) == ERROR_SUCCESS && (type == REG_SZ || type == REG_EXPAND_SZ)) {
+					val[1023] = 0;
+					int vlen = (int)wcslen(val);
+					if (NameHasKey(val, vlen, L"student.exe") || NameHasKey(val, vlen, L"startup.exe")) {
+						std::wstring v(val);
+						if (!v.empty() && v[0] == L'"') {
+							size_t q = v.find(L'"', 1);
+							if (q != std::wstring::npos) v = v.substr(1, q - 1);
+						}
+						size_t comma = v.find(L",");
+						if (comma != std::wstring::npos) v = v.substr(0, comma);
+						size_t sp = v.find_last_of(L"\\/");
+						if (sp != std::wstring::npos) {
+							std::wstring exe = v.substr(0, sp) + L"\\Student.exe";
+							if (Path::Exists(exe.c_str())) {
+								_StudentMainPath = exe;
+								_StudentMainFileLocated = true;
+								_StudentMainFileLocatedByProcess = false;
+								currentApp->GetSettings()->SetSettingStr(L"StudentMainPath", exe);
+								RegCloseKey(sk);
+								RegCloseKey(k);
+								return true;
+							}
+						}
+					}
+				}
+				RegCloseKey(sk);
+			}
+			RegCloseKey(k);
+		}
+	}
+
+	// 6) legacy JiYu paths
+	LPCWSTR mabeInHere[6] = {
 		L"c:\\Program Files\\Mythware\\ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ã¹ï¿½ï¿½ï¿½ÏµÍ³ï¿½ï¿½ï¿½ï¿½V6.0 2016 ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½\\StudentMain.exe",
 		L"C:\\Program Files\\Mythware\\e-Learning Class\\StudentMain.exe",
 		L"C:\\Program Files (x86)\\Mythware\\ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ã¹ï¿½ï¿½ï¿½ÏµÍ³ï¿½ï¿½ï¿½ï¿½V6.0 2016 ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½\\StudentMain.exe",
@@ -843,21 +970,24 @@ bool TrainerWorkerInternal::LocateStudentMain(DWORD *outFirstPid)
 				if (NT_SUCCESS(MOpenProcessNt((DWORD)p->ProcessId, &hProcess))) {
 					WCHAR buffer[MAX_PATH];
 					if (MGetProcessFullPathEx(hProcess, buffer)) {
-						//ï¿½ï¿½ï¿½exeï¿½ï¿½Í¬Ä¿Â¼ï¿½ï¿½ï¿½Ç·ï¿½ï¿½ï¿½ï¿½ LibTDMaster.dll ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Å³ï¿½
+						//ï¿½ï¿½ï¿½exeï¿½ï¿½Í¬Ä¿Â¼ï¿½ï¿½ï¿½Ç·ï¿½ï¿½ï¿½ï¿?LibTDMaster.dll ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Å³ï¿½
+						WCHAR exePath[MAX_PATH];
+						wcscpy_s(exePath, buffer);
 						PathRemoveFileSpec(buffer);
 						wcscat_s(buffer, L"\\StudentLogic.dll");
 						if (!PathFileExists(buffer)) {
 							AddFilterdPid((DWORD)p->ProcessId);
-							currentLogger->Log(L"ï¿½ï¿½Öµï¿½ Student.exe [%d]", (DWORD)p->ProcessId);
+							currentLogger->Log(L"ï¿½ï¿½Öµï¿?Student.exe [%d]", (DWORD)p->ProcessId);
 							continue;
 						}
 
 						//Exe È·ï¿½ï¿½Î»ï¿½ï¿½
 						if (!_StudentMainFileLocated) {
-							currentLogger->Log(L"Í¨ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ Student.exe [%d] ï¿½ï¿½Î»ï¿½ï¿½Î»ï¿½Ã£ï¿½ %s", (DWORD)p->ProcessId, _StudentMainPath);
-							_StudentMainPath = buffer;
+							currentLogger->Log(L"Í¨ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ Student.exe [%d] ï¿½ï¿½Î»ï¿½ï¿½Î»ï¿½Ã£ï¿½ %s", (DWORD)p->ProcessId, exePath);
+							_StudentMainPath = exePath;
 							_StudentMainFileLocated = true;
 							_StudentMainFileLocatedByProcess = true;
+							if (_StudentMainPath.c_str()[0]) currentApp->GetSettings()->SetSettingStr(L"StudentMainPath", _StudentMainPath);
 						}
 					}
 					CloseHandle(hProcess);
@@ -955,53 +1085,53 @@ void TrainerWorkerInternal::UpdateState()
 		TrainerWorkerCallback::TrainerStatus status;
 		if (_StudentMainPid > 4) {
 			if (_StudentMainControlled) {
-				_StatusTextMain = L"ï¿½Ñ¿ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ó½ï¿½ï¿½ï¿½";
+				_StatusTextMain = L"ÒÑ¿ØÖÆÁªÏëµç×Ó½ÌÊÒ";
 
 				if (!_Running) {
-					_StatusTextMain += L" ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Î´ï¿½ï¿½ï¿½ï¿½";
+					_StatusTextMain += L" µ«¿ØÖÆÆ÷Î´Æô¶¯";
 					status = TrainerWorkerCallback::TrainerStatus::TrainerStatusStopped;
 				}
 				else if (_StudentMainRunningLock)
 				{
-					_StatusTextMore = L"ï¿½ï¿½Îªï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ó½ï¿½ï¿½ï¿½<br/>ï¿½ï¿½ï¿½ï¿½ï¿½Ô·ï¿½ï¿½Ä¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¹ï¿½ï¿½ï¿½";
+					_StatusTextMore = L"ÒÑÎªÄú½âËøÁªÏëµç×Ó½ÌÊÒ<br/>Äú¿ÉÒÔ·ÅÐÄ¼ÌÐøÄúµÄ¹¤×÷";
 					status = TrainerWorkerCallback::TrainerStatus::TrainerStatusControlledAndUnLocked;
 				}
 				else {
-					_StatusTextMore = L"ï¿½ï¿½ï¿½ï¿½ï¿½Ô·ï¿½ï¿½Ä¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¹ï¿½ï¿½ï¿½";
+					_StatusTextMore = L"Äú¿ÉÒÔ·ÅÐÄ¼ÌÐøÄúµÄ¹¤×÷";
 					status = TrainerWorkerCallback::TrainerStatus::TrainerStatusControlled;
 				}
 			}
 			else {
-				_StatusTextMain = L"ï¿½Þ·ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ó½ï¿½ï¿½ï¿½";
+				_StatusTextMain = L"ÎÞ·¨¿ØÖÆÁªÏëµç×Ó½ÌÊÒ";
 				if (!_Running) {
-					_StatusTextMain = L"ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Î´ï¿½ï¿½ï¿½ï¿½";
-					_StatusTextMore = L"ï¿½ï¿½ï¿½ï¿½ï¿½Ö¶ï¿½Í£Ö¹ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½<br / >ï¿½ï¿½Ç°ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ÎºÎ²ï¿½ï¿½ï¿½";
+					_StatusTextMain = L"¿ØÖÆÆ÷Î´Æô¶¯";
+					_StatusTextMore = L"ÄúÒÑÊÖ¶¯Í£Ö¹¿ØÖÆÆ÷<br / >µ±Ç°²»»á¶ÔÁªÏë×öÈÎºÎ²Ù×÷";
 					status = TrainerWorkerCallback::TrainerStatus::TrainerStatusStopped;
 				}
 				else if (_VirusInstalled) {
-					_StatusTextMore = L"ï¿½ï¿½ï¿½Ñ²ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ë£¬ï¿½ï¿½Î´ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½<br / ><span style=\"color:#f41702\">ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Òªï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½</span>";
+					_StatusTextMore = L"¶¾ÒÑ²åÈëÁªÏë£¬µ«Î´Õý³£ÔËÐÐ<br / ><span style=\"color:#f41702\">Äú¿ÉÄÜÐèÒªÖØÐÂÆô¶¯ÁªÏë</span>";
 					status = TrainerWorkerCallback::TrainerStatus::TrainerStatusUnknowProblem;
 				}
 				else {
-					_StatusTextMore = L"ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ó½ï¿½ï¿½Ò²ï¿½ï¿½ë²¡ï¿½ï¿½Ê§ï¿½ï¿½<br / >ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½é¿´ <a id=\"link_log\">ï¿½ï¿½Ö¾</a>";
+					_StatusTextMore = L"ÏòÁªÏëµç×Ó½ÌÊÒ²åÈë²¡¶¾Ê§°Ü<br / >´íÎóÏêÇéÇë²é¿´ <a id=\"link_log\">ÈÕÖ¾</a>";
 					status = TrainerWorkerCallback::TrainerStatus::TrainerStatusControllFailed;
 				}
 			}
 		}
 		else {
-			_StatusTextMain = L"ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ó½ï¿½ï¿½ï¿½Î´ï¿½ï¿½ï¿½ï¿½";
+			_StatusTextMain = L"ÁªÏëµç×Ó½ÌÊÒÎ´ÔËÐÐ";
 			if (!_Running) {
-				_StatusTextMain = L"ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ó½ï¿½ï¿½ï¿½Î´ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½Ò¿ï¿½ï¿½ï¿½ï¿½ï¿½Î´ï¿½ï¿½ï¿½ï¿½";
-				_StatusTextMore = L"ï¿½ï¿½ï¿½ï¿½ï¿½Ö¶ï¿½Í£Ö¹ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½<br / >ï¿½ï¿½Ç°ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½";
+				_StatusTextMain = L"ÁªÏëµç×Ó½ÌÊÒÎ´ÔËÐÐ ²¢ÇÒ¿ØÖÆÆ÷Î´Æô¶¯";
+				_StatusTextMore = L"ÄúÒÑÊÖ¶¯Í£Ö¹¿ØÖÆÆ÷<br / >µ±Ç°²»»á¼ì²âÁªÏëµÄÔËÐÐ";
 				status = TrainerWorkerCallback::TrainerStatus::TrainerStatusStopped;
 			}
 			else if (_StudentMainFileLocated) {
 				status = TrainerWorkerCallback::TrainerStatus::TrainerStatusNotRunning;
-				_StatusTextMore = L"ï¿½ï¿½ï¿½Ú´Ë¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Òµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ó½ï¿½ï¿½ï¿½<br / >ï¿½ï¿½ï¿½ï¿½Ôµï¿½ï¿½ <b>ï¿½Â·ï¿½ï¿½ï¿½Å¥</b> ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½";
+				_StatusTextMore = L"ÒÑÔÚ´Ë¼ÆËã»úÉÏÕÒµ½ÁªÏëµç×Ó½ÌÊÒ<br / >Äã¿ÉÒÔµã»÷ <b>ÏÂ·½°´Å¥</b> ÔËÐÐËü";
 			}
 			else {
 				status = TrainerWorkerCallback::TrainerStatus::TrainerStatusNotFound;
-				_StatusTextMore = L"Î´ï¿½Ú´Ë¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Òµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ó½ï¿½ï¿½ï¿½";
+				_StatusTextMore = L"Î´ÔÚ´Ë¼ÆËã»úÉÏÕÒµ½ÁªÏëµç×Ó½ÌÊÒ";
 			}
 		}
 
@@ -1024,8 +1154,7 @@ bool TrainerWorkerInternal::LocateBlackSlient(DWORD *outFirstPid)
 		}
 	}
 	return false;
-}
-bool TrainerWorkerInternal::InstallVirus()
+}bool TrainerWorkerInternal::InstallVirus()
 {
 	return InjectDll(_StudentMainPid, currentApp->GetPartFullPath(PART_HOOKER));
 }
@@ -1107,8 +1236,8 @@ bool TrainerWorkerInternal::UnInjectDll(DWORD pid, LPCWSTR moduleName)
 	wchar_t *pszLibFileRemote;
 	//Ê¹ï¿½ï¿½VirtualAllocExï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ô¶ï¿½Ì½ï¿½ï¿½Ìµï¿½ï¿½Ú´ï¿½ï¿½Ö·ï¿½Õ¼ï¿½ï¿½ï¿½ï¿½DLLï¿½Ä¼ï¿½ï¿½ï¿½ï¿½Õ¼ï¿½
 	pszLibFileRemote = (wchar_t *)VirtualAllocEx(hProcess, NULL, pszLibFileRemoteSize, MEM_COMMIT, PAGE_READWRITE);
-	//Ê¹ï¿½ï¿½WriteProcessMemoryï¿½ï¿½ï¿½ï¿½ï¿½ï¿½DLLï¿½ï¿½Â·ï¿½ï¿½ï¿½ï¿½Ð´ï¿½ëµ½Ô¶ï¿½Ì½ï¿½ï¿½Ìµï¿½ï¿½Ú´ï¿½Õ¼ï¿½
-	WriteProcessMemory(hProcess, pszLibFileRemote, (void *)moduleName, pszLibFileRemoteSize, NULL);
+	//Ê¹ï¿½ï¿½WriteProcessMemoryï¿½ï¿½ï¿½ï¿½ï¿½ï¿½DLLï¿½ï¿½Â·ï¿½ï¿½ï¿½ï¿½Ð´ï¿½ëµ½Ô¶ï¿½Ì½ï¿½ï¿½Ìµï¿½ï¿½Ú´ï¿½Õ¼ï¿?
+		WriteProcessMemory(hProcess, pszLibFileRemote, (void *)moduleName, pszLibFileRemoteSize, NULL);
 
 	DWORD dwHandle;
 	DWORD dwID;
@@ -1119,8 +1248,8 @@ bool TrainerWorkerInternal::UnInjectDll(DWORD pid, LPCWSTR moduleName)
 		return FALSE;
 	}
 
-	// ï¿½È´ï¿½GetModuleHandleï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
-	WaitForSingleObject(hThread, INFINITE);
+	// ï¿½È´ï¿½GetModuleHandleï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿?
+		WaitForSingleObject(hThread, INFINITE);
 	// ï¿½ï¿½ï¿½GetModuleHandleï¿½Ä·ï¿½ï¿½ï¿½Öµ
 	GetExitCodeThread(hThread, &dwHandle);
 	// ï¿½Í·ï¿½Ä¿ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¿Õ¼ï¿½
@@ -1134,8 +1263,8 @@ bool TrainerWorkerInternal::UnInjectDll(DWORD pid, LPCWSTR moduleName)
 		return FALSE;
 	}
 	
-	// ï¿½È´ï¿½FreeLibraryÐ¶ï¿½ï¿½ï¿½ï¿½ï¿½
-	WaitForSingleObject(hThread, INFINITE);
+	// ï¿½È´ï¿½FreeLibraryÐ¶ï¿½ï¿½ï¿½ï¿½ï¿?
+		WaitForSingleObject(hThread, INFINITE);
 	CloseHandle(hThread);
 	CloseHandle(hProcess);
 
@@ -1344,9 +1473,9 @@ void TrainerWorkerInternal::FixWindow(HWND hWnd, LPWSTR text)
 	SetWindowPos(hWnd, 0, 0, 0, 0, 0, SWP_NOZORDER | SWP_NOSIZE | SWP_NOMOVE | SWP_DRAWFRAME | SWP_NOACTIVATE);
 }
 bool TrainerWorkerInternal::CheckWindowTextIsGb(const wchar_t* text) {
-	return StringHlp::StrContainsW(text, L"ï¿½ã²¥", nullptr) || StringHlp::StrContainsW(text, L"ï¿½ï¿½Ê¾", nullptr)
-		|| StringHlp::StrContainsW(text, L"ï¿½ï¿½ï¿½ï¿½", nullptr)
-		|| StringHlp::StrEqualW(text, L"ï¿½ï¿½Ä»ï¿½Ý²ï¿½ï¿½Ò´ï¿½ï¿½ï¿½");
+	return StringHlp::StrContainsW(text, L"¹ã²¥", nullptr) || StringHlp::StrContainsW(text, L"ÑÝÊ¾", nullptr)
+		|| StringHlp::StrContainsW(text, L"¹²Ïí", nullptr)
+		|| StringHlp::StrEqualW(text, L"ÆÁÄ»ÑÝ²¥ÊÒ´°¿Ú");
 }
 
 BOOL CALLBACK TrainerWorkerInternal::EnumWindowsProc(HWND hWnd, LPARAM lParam)
@@ -1391,8 +1520,8 @@ LRESULT CALLBACK TrainerWorkerInternal::CBTProc(int nCode, WPARAM wParam, LPARAM
 	switch (nCode)
 	{
 	case HCBT_ACTIVATE: {
-		// ï¿½ï¿½ï¿½ï¿½wParamï¿½Ð¾ï¿½ï¿½ï¿½message boxï¿½Ä¾ï¿½ï¿½
-		HWND hWnd = (HWND)wParam;
+		// ï¿½ï¿½ï¿½ï¿½wParamï¿½Ð¾ï¿½ï¿½ï¿½message boxï¿½Ä¾ï¿½ï¿?
+			HWND hWnd = (HWND)wParam;
 		HWND hWndOwner = GetWindow(hWnd, GW_OWNER);
 
 		// ï¿½ï¿½ï¿½ï¿½ï¿½Ñ¾ï¿½ï¿½ï¿½ï¿½ï¿½message boxï¿½Ä¾ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ç¾Í¿ï¿½ï¿½Ô¶ï¿½ï¿½ï¿½message boxï¿½ï¿½!
@@ -1414,8 +1543,8 @@ LRESULT CALLBACK TrainerWorkerInternal::CBTProc(int nCode, WPARAM wParam, LPARAM
 
 bool UnDecryptJiyuKnock(BYTE* Data, DWORD cbData, WCHAR* ss)
 {
-	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä´ï¿½ï¿½ï¿½
-	__try {
+	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä´ï¿½ï¿½ï¿?
+		__try {
 		DWORD v5; // esi
 		DWORD v6; // ecx
 		BYTE *v7; // eax

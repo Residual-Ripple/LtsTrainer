@@ -400,7 +400,7 @@ int JTAppInternal::RunCheckRunningApp()//如果程序已经有一个在运行，则返回true
 		SetForegroundWindow(oldWindow);
 		return -1;
 	}
-	HANDLE  hMutex = CreateMutex(NULL, FALSE, L"JYTMutex");
+	HANDLE  hMutex = CreateMutex(NULL, FALSE, L"LtsTrainerMutex");
 	if (hMutex && (GetLastError() == ERROR_ALREADY_EXISTS))
 	{
 		CloseHandle(hMutex);

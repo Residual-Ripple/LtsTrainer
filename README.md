@@ -26,6 +26,8 @@
 2. 弹出 UAC 时选择"是"（程序需要管理员权限才能注入与解锁）。
 3. **建议先启动本工具，再启动学生端**；若学生端已在锁定/黑屏状态，后启动也能自动解除。
 4. 运行后在 exe 同目录生成 `LtsTrainer.ini`（配置）与 `LtsTrainer.log`（日志，关闭程序后写入完整）。
+5. 本工具使用独立的单实例互斥量（`LtsTrainerMutex`）与窗口类名，可与 JiYuTrainer 同时运行，分别控制联想和极域学生端。
+6. 默认快捷键：`Ctrl+Alt+L` 显示/隐藏主窗口，`Ctrl+Alt+Shift+L` 紧急全屏（可在“高级配置”中修改）。
 
 常用命令行参数：
 
@@ -71,6 +73,12 @@ msbuild JiYuTrainer.sln /t:JiYuTrainer /p:Configuration=Release /p:Platform=x86 
 | `.rc` 资源文件 | UTF-16LE 带 BOM |
 
 用编辑器保存时请保持原编码，否则中文会损坏并导致编译报错。
+
+## 已知限制
+
+- **防监控尚未适配联想**：界面中的「允许教师监视你的电脑」及其实现在自上游（假桌面、拦截 GDI 与 JPEG 编码），只注入 `Student.exe` / `MultiRender.exe` / `Multi.exe`，未覆盖 `ScreenSender` 等屏幕采集进程，也未拦截 DXGI 桌面复制，因此对联想是否有效**未经实测**。当前默认允许监控（即不启用防监控）。
+- **网络限制解除为尽力而为**：启动时及之后每约 10 秒清理一次厂商 WFP 过滤器并尝试停止 `Inspect` 服务。若厂商对象命名不在匹配名单内，日志 `[NetGuard]` 会显示 `filters removed=0`，此时仍可能处于受限状态。
+- **广播窗口化依赖识别规则**：按窗口类名（`MultiRenderWindowClass`）与标题匹配，联想客户端改版后可能失效。
 
 ## 许可
 
